@@ -3,7 +3,12 @@
 import numpy as np
 from repair import align, normal, plate
 from scipy import sparse as sp
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import (
+    distance_transform_cdt,
+    distance_transform_edt,
+    gaussian_filter,
+    map_coordinates,
+)
 from scipy.sparse.linalg import splu
 from scipy.special import softmax
 
@@ -128,7 +133,7 @@ def refine(p, m, vol, origin, weight):
     return p
 
 
-def stitch(x, m, vol, origin):
+def previous(x, m, vol, origin):
     """Use only observed XYZ and CT. The caller supplies one isolated gap."""
     depth = distance_transform_edt(m).max()
     weight = min(1.0, depth / 24)
@@ -139,3 +144,126 @@ def stitch(x, m, vol, origin):
         alt = refine(plate(x, m), m, vol, origin, weight)
         y[m] += blend * (alt[m] - y[m])
     return y.astype(np.float32)
+
+
+def phase_slopes(f, width, frequencies):
+    """Convert spatial changes in the phase of each normal band to a layer slope."""
+    t = np.arange(-12, 13)
+    window = np.exp(-0.5 * (t / width) ** 2)
+    samples = f - (f @ window / window.sum())[..., None]
+    omega = np.asarray(frequencies)
+    basis = window[:, None] * np.exp(-1j * t[:, None] * omega)
+    bands = (samples.reshape(-1, 25).astype(complex) @ basis).reshape(*f.shape[:2], -1)
+    power = np.abs(bands) ** 2
+    weight = 1 / (power + 0.1 * power.mean((0, 1)) + 1e-7)
+
+    def local_sum(a):
+        return gaussian_filter(a.sum(-1), 1.2)
+
+    support = local_sum(power * weight * omega**2)
+    return [
+        -local_sum(np.imag(d * bands.conj()) * weight * omega)
+        / (support + 0.08 * support.mean() + 1e-6)
+        for d in np.gradient(bands, axis=(0, 1))
+    ]
+
+
+def phase_path(g, h, old, m, vol, origin):
+    """Fit a smooth normal displacement and sample again around the consensus."""
+    depth = distance_transform_edt(m).max()
+    scale = min(1.0, depth / 22)
+    deep = np.clip((depth - 22) / 10, 0, 1)
+    d, lap = gradient(m)
+    lu = splu((d.T @ d + 24 * (lap.T @ lap) + 0.0005 * sp.eye(m.sum())).tocsc())
+
+    def follow(q, width, frequencies):
+        v = normal(q)
+        r, c = phase_slopes(profiles(q, v, vol, origin), width, frequencies)
+        edges = np.concatenate(
+            [0.5 * (r[1:] + r[:-1]).ravel(), 0.5 * (c[:, 1:] + c[:, :-1]).ravel()]
+        )
+        shift = lu.solve(2.3 * (d.T @ edges))
+        out = q.copy()
+        out[m] += scale * np.clip(shift, -8, 8)[:, None] * v[m]
+        return out
+
+    a = follow(0.7 * g + 0.3 * h, 5, (0.55, 0.7, 0.85, 1, 1.2, 1.45, 1.65))
+    q = 0.5 * (old + a)
+    b = follow(q, 3.5 + 3.5 * deep, (0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.1))
+    return q + (0.2 + 0.4 * deep) * (b - q)
+
+
+def shallow(m, step):
+    """A full native cell diagonal must fit between the center and the rim."""
+    return step == 10 and distance_transform_edt(m).max() <= step * np.sqrt(2)
+
+
+def stitch(x, m, vol, origin, step=1, *, prior=None, anchor_rim=True, guard=True):
+    """Solve one masked patch. Step is the native knot stride in the lifted grid."""
+    if step not in (1, 10):
+        raise ValueError("Expected unit or ten-node stride")
+    old = previous(x, m, vol, origin) if prior is None else prior
+    if guard and shallow(m, step):
+        return old.copy()
+    old = old.astype(float)
+    g, h = geometry(x, m), plate(x, m)
+
+    def read(points):
+        return map_coordinates(
+            vol, (points[:, ::-1] - origin).T, order=1, output=float, mode="nearest"
+        )
+
+    rim = read(x[(~m) & (distance_transform_edt(~m) <= 7)])
+    mid, spread = np.median(rim), max(10.0, rim.std())
+
+    def deficit(intensity):
+        gap = np.maximum((mid - 0.5 * spread - intensity) / spread, 0)
+        return np.minimum(gap**2, 4)
+
+    # A lifted coarse rim supplies interpolated profiles between observed knots.
+    # Favor a short displacement when that rim spans a broad intensity range.
+    coarse = step == 10
+    broad = np.clip((spread / max(1, rim.mean()) - 0.25) / 0.05, 0, 1) if coarse else 0
+    relief = 0.0
+    if broad < 1:
+        q = phase_path(g, h, old, m, vol, origin)
+        if coarse:
+            cost = deficit(read(q[m])).mean()
+            earlier = deficit(read(old[m])).mean()
+            relief = np.clip(2 * (cost - earlier) / (cost + 1e-4), 0, 1)
+            q += relief * (old - q)
+    if broad > 0:
+        short = align(h, m, vol, origin, params=(0.7, 0.002, 1, 1))
+        q = short if broad == 1 else q + broad * (short - q)
+
+    def avoid_air(q, strength, width, scale):
+        # A bounded search avoids long jumps to a brighter neighboring sheet.
+        v = normal(q)
+        loss = deficit(profiles(q, v, vol, origin)[:, :, 8:17])
+        penalty = gaussian_filter(loss, (0.7, 0.7, 0.4))
+        offsets = np.arange(-4, 5)
+        scores = -strength * penalty - 0.5 * (offsets / width) ** 2
+        shift = gaussian_filter(softmax(scores, axis=2) @ offsets, 0.8)
+        shift *= np.clip((distance_transform_edt(m) - 0.25) / 3, 0, 1)
+        return q + (scale * np.clip(shift, -2.5, 2.5))[..., None] * v
+
+    scale = 0.6 + 0.4 * max(broad, relief) if coarse else 0.25
+    q = avoid_air(q, 5 - 2 * broad, 1.3 if coarse else 1.4, scale)
+    if coarse and anchor_rim:
+        loose = q.copy()
+        # Use a geometric anchor across the first native cell, then fade it out.
+        move = 0.8 * (g - old)
+        size = np.maximum(np.linalg.norm(move, axis=-1, keepdims=True), 1e-8)
+        anchor = old + move * np.minimum(1.0, 1.75 / size)
+        band = np.clip((1.6 * step - distance_transform_cdt(m)) / (0.6 * step), 0, 1)
+        q += 0.9 * band[..., None] * (anchor - q)
+        q = avoid_air(q, 6, 1.3, 0.5 * band)
+        if guard:
+            # A narrow interior leaves little room to separate the two rim bands.
+            radius = distance_transform_edt(m).max() / step
+            weight = max(broad, np.clip(radius - 2, 0, 1))
+            fraction = np.clip((radius - np.sqrt(2)) / 2, 0, 1)
+            q = weight * q + (1 - weight) * (old + fraction * (loose - old))
+    out = x.astype(np.float32, copy=True)
+    out[m] = q[m]
+    return out

@@ -7,12 +7,12 @@ from pathlib import Path
 import numpy as np
 from bench import gap, load
 from repair import align, plate
-from stitch import stitch
+from stitch import previous, stitch
 
 ROOT = Path(__file__).resolve().parent
 ARCHIVE = [0, 4, 10, 15, 7]
 NEW = [13]
-METHODS = ["main", "Koiter", "RimFit", "Koiter+RimFit", "PlyStitch"]
+METHODS = ["main", "Koiter", "RimFit", "Koiter+RimFit", "v0.1", "PlyStitch"]
 FIELDS = "shard case id method n sse gt2 gt4 peak reversed".split()
 
 
@@ -65,9 +65,9 @@ def run(args):
                 p[m] = -1
                 ctfile = args.cache / f"ct{sh}_{i}.npz"
                 t = ()
-                if any(s in args.methods for s in ("RimFit", "Koiter+RimFit")) or (
-                    "PlyStitch" in args.methods
-                ):
+                if any(
+                    s in args.methods for s in ("RimFit", "Koiter+RimFit", "v0.1")
+                ) or ("PlyStitch" in args.methods):
                     if not ctfile.exists():
                         fetch(data, i, ctfile)
                     with np.load(ctfile) as ct:
@@ -80,6 +80,8 @@ def run(args):
                         y = align(plate(p, m), m, *t)
                     elif name == "PlyStitch":
                         y = stitch(p, m, *t)
+                    elif name == "v0.1":
+                        y = previous(p, m, *t)
                     else:
                         if ko is None:
                             ko = solve_external("Koiter", p)

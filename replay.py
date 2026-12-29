@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from benchmark import ROOT, align, coordinate_box, metrics, plate
 from freeze import tasks
-from stitch import geometry, stitch
+from stitch import geometry, previous, stitch
 
 
 def index():
@@ -48,14 +48,13 @@ def run(args):
                 y[name][m] = cpp[name + key]
             y["RimFit"] = align(plate(p, m), m, *t)
             y["Koiter+RimFit"] = align(y["Koiter"].astype(float), m, *t)
-            y["PlyStitch"] = stitch(p, m, *t)
+            y["v0.1"] = previous(p, m, *t)
+            y["PlyStitch"] = stitch(p, m, *t, prior=y["v0.1"])
             y["Bend"] = geometry(p, m)
             block = (
                 "outlines"
                 if key.startswith("outline")
-                else "holdout"
-                if key.startswith("13_")
-                else "original"
+                else "holdout" if key.startswith("13_") else "original"
             )
             for name, q in y.items():
                 n, s, a, b, peak, rev = metrics(x, m, q)
@@ -75,11 +74,11 @@ def run(args):
             num += 1
             if num % 20 == 0:
                 print("Checked", num, flush=True)
-    if num != (252 if args.all else 9):
+    if num != (252 if args.all else 11):
         raise ValueError(f"Unexpected case count {num}")
     print(
         num,
-        "cases. All five reported methods matched. Bend is an extra geometry-only ablation.",
+        "cases. All six reported methods matched. Bend is an extra geometry-only ablation.",
     )
     print("set          method          nodes    RMSE   >2    >4")
     for (label, name), (n, s, a, b) in sums.items():

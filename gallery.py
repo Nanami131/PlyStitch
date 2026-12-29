@@ -15,7 +15,7 @@ from surface import box, inspect_shape, inventory, propose, read, require
 DATA = ROOT / "study"
 SOURCES = json.loads((ROOT / "examples/sources.json").read_text())
 NATIVE = DATA / "native"
-ALL = ["main", "Koiter", "RimFit", "Koiter+RimFit", "Geometry", "PlyStitch"]
+ALL = ["main", "Koiter", "RimFit", "Koiter+RimFit", "Geometry", "v0.1", "PlyStitch"]
 
 
 def sample(a, t):
@@ -23,9 +23,9 @@ def sample(a, t):
     return map_coordinates(v, (a[:, ::-1] - o).T, order=1, output=float, mode="nearest")
 
 
-def methods(key, p, t, recompute=False):
+def methods(key, p, t, recompute=False, step=1):
     m = p[..., 0] < 0
-    allp = propose(p, *t)
+    allp = propose(p, *t, step)
     path = NATIVE / (key + ".npz")
     if recompute:
         main = solve_external("main", p)
@@ -53,7 +53,7 @@ def natural(s, k, recompute=False):
     roi, p = next((roi, q) for j, roi, q in inventory(x, step) if j == k)
     key = f"{s}_{k}"
     t = box(path / "ct", p, k)
-    surfaces = methods(key, p, t, recompute)
+    surfaces = methods(key, p, t, recompute, step)
     m = p[..., 0] < 0
     ring = (distance_transform_edt(~m) <= 7) & ~m
     low = np.percentile(sample(p[ring], t), 10)

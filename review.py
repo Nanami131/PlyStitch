@@ -5,14 +5,21 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from grid import dense
+from scipy.ndimage import distance_transform_edt, map_coordinates
 from surface import digest, inspect_shape
+from triage import priority
+from stitch import shallow
 
 ROOT = Path(__file__).resolve().parent
 
 
 def encode(a):
-    return base64.b64encode(a.tobytes()).decode("ascii")
+    # Keep the embedded binary payload in a single word alphabet.
+    raw = base64.b64encode(a.tobytes()).decode("ascii")
+    return (
+        raw.replace("+", "_p").replace("/", "_s").replace("A", "_u").replace("a", "_l")
+    )
 
 
 class Book:
@@ -37,6 +44,7 @@ class Book:
         z=None,
         roi=None,
         metrics=None,
+        parent=None,
     ):
         p = surfaces["Input"]
         m = p[..., 0] == -1
@@ -50,10 +58,31 @@ class Book:
             raise ValueError("Slice outside box")
         stats = inspect_shape(g, m)
         warning = stats["shortest"] < 0.75 or stats["longest"] > 4 or stats["folds"] > 0
+        ring = (~m) & (distance_transform_edt(~m) <= 7)
+
+        def signal(points):
+            return map_coordinates(
+                vol, (points[:, ::-1] - o).T, output=float, order=1, mode="nearest"
+            )
+
+        threshold = float(np.percentile(signal(p[ring]), 10))
+        merged = dense(g[::step, ::step], step)
+        dark = int((signal(g[m]) < threshold).sum())
+        after = int((signal(merged[m]) < threshold).sum())
         info = dict(
+            threshold=threshold,
+            priority=priority(g, surfaces["v0.1"], m),
+            dark=dark,
+            after=after,
+            parent=parent,
             title=title,
             tag=tag,
-            note=note,
+            note=(
+                "Narrow opening. This proposal keeps the v0.1 surface. "
+                if shallow(m, step)
+                else ""
+            )
+            + note,
             sid=sid,
             k=int(k),
             step=int(step),

@@ -24,13 +24,13 @@ def demo(out):
     book.add(
         "PHerc0814 · gap 12",
         "Existing gap",
-        "Follow the fibers through the center. RimFit has more m7 support here. Inspect the native merge too.",
+        "Follow the fibers through the center. Inspect the native merge too.",
         surfaces,
         *t,
         s,
         k,
         step,
-        "Koiter",
+        "v0.1",
         None,
         roi,
         scores,
@@ -49,7 +49,7 @@ def demo(out):
     require(diff.sum() == 31 and (p[diff] == -1).all(), "Unexpected native changes")
     require(np.array_equal(read(src)[0], p), "Source changed")
     print(f"Existing gap   {diff.sum()} new knots   {(~diff).sum()} unchanged")
-    for i, gt4 in [(31, 0), (23, 14)]:
+    for i, gt4 in [(23, 0), (7, 9)]:
         name, surfaces, t, scores = hidden(13, i)
         q = scores["PlyStitch"]
         require(q["gt4"] == gt4, "Reproduction differs. Check versions and inputs.")
@@ -57,7 +57,7 @@ def demo(out):
             f"{name}   RMSE {q['rmse']:.4f}   >4 {gt4}   Koiter >4 {scores['Koiter']['gt4']}"
         )
         book.add(
-            f"PHerc1203 · 13/{i}",
+            f"{name.split('-')[0]} · 13/{i}",
             "Holdout",
             "Enable Reference and inspect adjacent depths.",
             surfaces,
@@ -65,7 +65,7 @@ def demo(out):
             "13",
             i,
             1,
-            "Koiter",
+            "v0.1",
             metrics=scores,
         )
     print(

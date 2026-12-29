@@ -40,7 +40,7 @@ def preview(src, ct, out, holes):
     for k in holes:
         roi, q = all_rois[k]
         v, o = box(ct, q, k)
-        surfaces = propose(q, v, o)
+        surfaces = propose(q, v, o, step)
         info = [r.start for r in roi]
         book.add(
             f"{src.name} / {k}",
@@ -61,9 +61,13 @@ def merge(src, files, dst):
     require(not dst.exists(), "Destination already exists")
     p, step = read(src)
     records = [json.loads(path.read_text()) for path in files]
+    write_merged(src, dst, p, step, records)
+
+
+def write_merged(src, dst, p, step, records):
     wanted = {a["k"] for a in records}
     patches = {k: (roi, q) for k, roi, q in inventory(p, step) if k in wanted}
-    require(len(patches) == len(files), "Duplicate or missing hole")
+    require(len(patches) == len(records) == len(wanted), "Duplicate or missing hole")
     edits = []
     for record in records:
         roi, q = patches[record["k"]]
@@ -87,8 +91,10 @@ def merge(src, files, dst):
         )
         edits.append((roi, z[::step, ::step]))
     result = apply(p, step, edits)
-    write(dst, result, step)
-    print("Changed", int(np.any(result != p, axis=-1).sum()), "native nodes in", dst)
+    write(dst, result, step, json.loads((src / "meta.json").read_text()))
+    count = int(np.any(result != p, axis=-1).sum())
+    print("Changed", count, "native nodes in", dst.name)
+    return count
 
 
 if __name__ == "__main__":

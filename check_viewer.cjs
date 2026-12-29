@@ -25,10 +25,17 @@ for(let i=0;i<Math.min(count,records.length);i++){
  fs.writeFileSync(target+"/"+i+".zip",Buffer.from(await archive().arrayBuffer()));
  fs.writeFileSync(target+"/"+i+".json",recipe());
  console.log(r.title,r.z,r.n);
+ if(!el("sum").textContent.startsWith("Dark "+r.dark+" /"))throw Error("dense count mismatch "+el("sum").textContent+" vs "+r.dark);
+ if(spots.length){
+  el("hot").onclick();
+  if(!el("heat").checked||!el("msg").textContent.startsWith("Spot "))throw Error("hot spot");
+  el("heat").checked=false;
+ }
  el("diff").onclick();
  if(r.step>1){
   el("native").checked=true;el("native").onchange();
   const q=shown();
+  if(!el("sum").textContent.startsWith("Dark "+r.after+" /"))throw Error("native count mismatch "+el("sum").textContent+" vs "+r.after);
   for(let y=0;y<r.h;y+=r.step)for(let x=0;x<r.w;x+=r.step)for(let c=0;c<3;c++){
    const j=3*(y*r.w+x)+c;
    if(q[j]!==current[j])throw Error("native knot changed");
@@ -49,8 +56,37 @@ for(let i=0;i<Math.min(count,records.length);i++){
    correct({currentTarget:el("xb"),clientX:(point.x+1-l)*f,clientY:(point.y+1-t)*f});
    if(!historyStack.length||!current.some((x,j)=>x!==grid.PlyStitch[j]))throw Error("edit");
    fs.writeFileSync(target+"/edited.json",recipe());
+   if(r.roi && records.length>1){
+    const saved=recipe();
+    el("keep").onclick();
+    select(1);select(0);
+    if(recipe()!==saved||!decisions.has(0))throw Error("draft lost");
+   }
    el("undo").onclick();
+   if(decisions.has(i))throw Error("stale choice");
+   el("play").onclick();if(timer===null)throw Error("sweep");el("play").onclick();
    if(current.some((v,j)=>v!==grid.PlyStitch[j]))throw Error("undo");
  }
+ if(r.roi){
+  el(i===2?"open":"keep").onclick();
+  if(!decisions.has(i))throw Error("decision missing");
+ }
+}
+const savedPacket=packet();
+fs.writeFileSync(target+"/review.json",savedPacket);
+if(decisions.size){
+ decisions.clear();drafts.clear();grid=null;
+ const broken=JSON.parse(savedPacket);broken.decisions[0].source="other";
+ let refused=false;
+ try{restore(JSON.stringify(broken))}catch{refused=true}
+ if(!refused||decisions.size)throw Error("invalid resume");
+ restore(savedPacket);
+ if(packet()!==savedPacket)throw Error("resume");
+}
+if(decisions.size){
+ const chosen=decisions.keys().next().value;
+ select(chosen);el("clear").onclick();el("pending").onclick();
+ if(page!==chosen)throw Error("pending");
+ el("triage").onclick();
 }
 })()`);

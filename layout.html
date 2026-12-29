@@ -7,7 +7,7 @@
 :root{color-scheme:dark;--bg:#0b1014;--ink:#f3f5f5;--sub:#a6b7bf;--line:#34434b;--mint:#77f3cd;--gold:#ffc379}
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.43 system-ui,sans-serif}
-main{max-width:1520px;margin:auto;padding:14px 28px}
+main{max-width:1660px;margin:auto;padding:14px 28px}
 header,.row,.bar,.colhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 header{border-bottom:1px solid var(--line);padding:0 0 14px;margin-bottom:14px}
 h1{font-family:Georgia,serif;font-weight:normal;letter-spacing:-1px;font-size:31px;margin:0 5px 0 0}
@@ -44,19 +44,38 @@ details{max-width:1000px} a{color:var(--mint)}
 footer{padding:18px 0}
 @media(max-width:1100px){#pair{grid-template-columns:100%}main{padding:14px}.plot{grid-template-columns:34% 66%}}
 @media(max-width:580px){main{padding:10px}.bar{gap:4px}.stat{font-size:12px}#pick{min-width:0;flex:1}.plot{grid-template-columns:36% 64%}.colhead{padding:8px}.colhead .spacer{display:none}button{padding:6px 9px}#z{min-width:120px}#pair{gap:8px}#badge{display:none}}
+
+#desk{padding:8px 12px;background:#14232a;border-left:3px solid var(--mint);border-radius:3px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#desk b,#sum,#progress{font:600 13px ui-monospace,monospace}
+#sum{color:#f7ca96}#risktext{color:var(--sub);font-size:13px}
+#desk b{color:var(--mint)}
+#caseLine{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+#note{margin:5px 0 12px}#progress{color:var(--mint)}
+#choices{border-top:1px solid var(--line);padding:14px 0}
+#choices[hidden]{display:none}
+#warning{color:#ff9d86;font-size:13px}
+#decision{color:var(--mint);font-weight:600}
+#keep.on,#open.on{outline:2px solid white;outline-offset:2px}
+#pick{max-width:min(62vw,850px)}
+#back,#fwd{font-size:18px;line-height:20px}
+#msg{padding-top:5px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
+@media(min-width:900px) and (max-width:1100px){#pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){#pick{max-width:100%;min-width:0;flex:1}header h1{width:100%}#badge{display:none}.row{gap:6px}#desk{gap:6px}#decision{width:100%}#msg{font-size:13px}}
 </style>
 <main>
-<header><h1>PlyStitch</h1><span id="badge">CT review</span><div class="spacer"></div>
+<header><h1>PlyStitch</h1><span id="badge">0.2  /  CT REVIEW</span><div class="spacer"></div>
 <button id="prev" aria-label="Previous case">←</button><select id="pick" aria-label="Select a case"></select><button id="next" aria-label="Next case">→</button>
 </header>
-<div class="row"><span class="tag" id="tag"></span><b id="info"></b></div>
+<div id="caseLine"><div class="row"><span class="tag" id="tag"></span><b id="info"></b></div><span id="progress"></span></div>
 <p id="note">Loading the local CT volume…</p>
-<div class="bar"><b id="depth"></b><button id="back">−</button><input id="z" type="range" aria-label="XY section Z"><button id="fwd">+</button>
+<div id="desk"><b>INSPECTION</b><label><input type="checkbox" id="heat"> Risk map</label><button id="hot">Next hot spot</button><span id="sum"></span><span id="warning"></span><span id="risktext"></span><div class="spacer"></div><button id="triage">Top pending gap</button></div>
+<div class="bar"><button id="play">▶ Sweep</button><b id="depth"></b><button id="back">−</button><input id="z" type="range" aria-label="XY section Z"><button id="fwd">+</button>
 <label>Zoom <select id="zoom"><option value="1">1×</option><option value="1.6">1.6×</option><option value="2.6">2.6×</option></select></label>
 <label><input type="checkbox" id="lines" checked> Traces</label>
 <label id="refbox"><input type="checkbox" id="truth"> Reference</label>
 <button id="home">Center</button><button id="diff">Largest difference</button>
-<label id="nativebox"><input type="checkbox" id="native"> Preview native merge</label></div>
+<label id="nativebox"><input type="checkbox" id="native"> Native knots</label></div>
 <div id="pair">
 <div id="left" class="column">
 <div class="colhead"><span></span><select id="method" aria-label="Comparison surface"></select><div class="spacer"></div><button id="before">Show input</button></div>
@@ -67,15 +86,18 @@ footer{padding:18px 0}
 <div class="plot"><figure><canvas width="360" height="420" id="ub"></canvas><figcaption>ON SURFACE</figcaption></figure><figure><canvas width="720" height="560" id="xb"></canvas><figcaption>XY · CT</figcaption></figure></div>
 <div class="stat" id="sb"></div></div>
 </div>
-<div id="legend">Click a surface to follow that grid point on the right proposal. The white line marks the slice. Dotted edges delimit the gap. Use ← → for depth. Hold Space to see raw CT.</div>
+<div id="legend">Click a surface to follow a point. White marks the section, dots mark the rim. Use ← → to step through Z. Hold Space for raw CT. <span style="color:#ff9383">Coral</span> marks low signal or irregular edges. <span style="color:#ffc86d">Gold</span> marks a shift over 2 vx from the bend seed.</div>
 <div class="edit"><div class="row"><label>Geometry <input id="mix" aria-label="CT refinement percent" min="0" max="100" value="100" type="range"> CT <span id="percent">100%</span></label><button id="reset">Reset repair</button>
 <div class="spacer"></div><button id="recipe">Save merge file</button><button id="download" class="primary">Download patch.tifxyz ↓</button></div>
 <div id="msg" role="status"></div></div>
+<div class="row" id="choices"><b id="decision">Unreviewed</b><button id="keep">Keep repair</button><button id="open">Leave open</button><button id="clear">Clear choice</button><button id="pending">Next pending →</button><div class="spacer"></div><input type="file" id="file" accept=".json" hidden><button id="resume">Resume review</button><button id="bundle" class="primary">Save review ↓</button></div>
 <details><summary>How to inspect, correct and export</summary>
 <p>Start with Input. Look for a sheet that continues across the missing outline. Compare the two orange and green traces at several depths, then hide them to check the unmarked CT. A bright ridge by itself cannot identify a wrap. Magenta dashes show the withheld reference when one exists.</p>
-<p>Move the slider to compare the geometric seed and its CT refinement. Choose Place correction and click the desired sheet close to the green line in the right XY view. This moves a small neighborhood in XY at fixed Z, tapering at the observed rim. Inspect adjacent depths again. Undo reverses the last edit. Changing cases discards unsaved edits. All reported scores describe the untouched proposals.</p>
-<p>Largest difference jumps to the most displaced proposed node relative to the selected method. A large difference marks a place to check. It does not measure accuracy. Preview native merge shows the bilinear surface through the knots that would be written back to a coarse grid. Turn the preview off to edit or download the dense patch.</p>
+<p>Move the slider to compare the geometric seed and its CT refinement. Choose Place correction and click the desired sheet close to the green line in the right XY view. This moves a small neighborhood in XY at fixed Z, tapering at the observed rim. Inspect adjacent depths again. Undo reverses the last edit. Edits stay in this tab while you move between cases. Changing the slider resets edits. Editing clears any keep or open choice for that case. Scores refer to the original proposals. Dark counts and the risk map update after edits.</p>
+<p>Largest difference jumps to the most displaced proposed node relative to the selected method. A large difference marks a place to check. It does not measure accuracy. Native knots shows the bilinear surface through the knots that would be written back to a coarse grid. Turn the preview off to edit or download the dense patch.</p>
 <p>Download patch saves the current dense local grid in a ZIP. Unpack it before loading. For an existing gap, Save merge file records the proposal for the original grid. Use <code>python ply.py merge source.tifxyz new.tifxyz file.json</code> with the matching source. You can pass several files from one source. Only missing native knots are replaced, so the coarse result can differ between knots. Review both. Ignore a case to leave it unfilled.</p>
+<p>Next hot spot centers a flagged node and steps to a different neighborhood each time. Red marks intensity below the local rim tenth percentile or an incident edge outside 0.75–4 voxels. Gold marks disagreement with the bend seed. Use these cues to decide where to look first. Sweep loops through nearby sections. A compressed grid or a break warrants a manual check.</p>
+<p>For multiple gaps, mark Keep repair or Leave open. Save review writes one JSON for the decided gaps. It includes geometry only for kept repairs. Use <code>python batch.py apply examples review.json copies</code> for the bundled collection, or substitute your input folder. Undecided gaps stay open. Save before closing this tab. Resume review loads your choices into a fresh copy of the same queue. Top pending gap chooses the largest share of nodes with unusual spacing, skew or a shift over 1 voxel from v0.1. This ranks whole gaps. It cannot certify any point.</p>
 </details>
 <footer>Level-0 CT and segments from <a href="https://scrollprize.org/data">Vesuvius Challenge open data</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · ATLAS-15k geometry by Samir Lerognon · Interpolated views and proposed surfaces. No transcription.</footer>
 </main>

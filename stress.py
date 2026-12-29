@@ -8,7 +8,7 @@ import numpy as np
 from benchmark import METHODS, ROOT, coordinate_box, metrics, solve_external
 from ct import read_box
 from repair import align, plate
-from stitch import stitch
+from stitch import previous, stitch
 
 
 def test(folder, output, methods, solver=solve_external):
@@ -33,6 +33,8 @@ def test(folder, output, methods, solver=solve_external):
                     y = solver(name, p)
                 elif name == "PlyStitch":
                     y = stitch(p, m, *t)
+                elif name == "v0.1":
+                    y = previous(p, m, *t)
                 elif name == "RimFit":
                     y = align(plate(p, m), m, *t)
                 else:

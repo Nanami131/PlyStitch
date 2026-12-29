@@ -72,7 +72,7 @@ def panel(item, path):
             np.clip((v.astype(float) - lo) * 245 / (hi - lo) + 5, 0, 255).astype("u1")
         ).convert("RGB")
 
-    keys = ["Input", "main", "Koiter", "RimFit", "Koiter+RimFit", "PlyStitch"]
+    keys = ["Input", "main", "Koiter", "RimFit", "v0.1", "PlyStitch"]
     if not real:
         keys[0] = "Reference"
     side = 296
@@ -123,7 +123,8 @@ def panel(item, path):
                 "Koiter": "Koiter #3090",
                 "Reference": "Withheld surface",
                 "Input": "Open gap",
-                "Koiter+RimFit": "Koiter + RimFit",
+                "v0.1": "PlyStitch 0.1",
+                "PlyStitch": "PlyStitch 0.2",
             }.get(method, method),
             23,
             col,
@@ -162,9 +163,11 @@ def panel(item, path):
     label(
         x0,
         738,
-        "Dim = below rim P10.   m7 = prediction ≥ 128.   Both are proxies. No ground truth is available for this gap."
-        if real
-        else "Distances in voxels across all hidden nodes.   >4 counts nodes with a Euclidean error greater than four voxels.",
+        (
+            "Dim = below rim P10.   m7 = prediction ≥ 128.   Both are proxies. No ground truth is available for this gap."
+            if real
+            else "Distances in voxels across all hidden nodes.   >4 counts nodes with a Euclidean error greater than four voxels."
+        ),
         19,
         text,
     )
@@ -185,7 +188,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     a.out.mkdir(exist_ok=True)
     for name, item in zip(
-        ["notch", "fibers", "compression", "bend", "holdout", "miss"],
+        ["fibers", "notch", "compression", "bend", "holdout", "miss"],
         json.loads((DATA / "gallery.json").read_text()),
     ):
         panel(item, a.out / (name + ".png"))

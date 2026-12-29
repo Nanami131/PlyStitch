@@ -9,7 +9,7 @@ import numpy as np
 import tifffile
 from grid import dense, locate
 from repair import align, plate
-from stitch import geometry, stitch
+from stitch import geometry, previous, stitch
 
 
 def require(ok, message):
@@ -46,7 +46,7 @@ def read(src):
     return p, int(round(0.5 / scale[0]))
 
 
-def write(path, p, step):
+def write(path, p, step, original=None):
     path = Path(path)
     valid = p[p[..., 0] != -1]
     meta = dict(
@@ -56,6 +56,8 @@ def write(path, p, step):
         scale=[0.5 / step] * 2,
         bbox=[valid.min(0).tolist(), valid.max(0).tolist()],
     )
+    if original is not None:
+        meta = {**original, **meta, "scale": original["scale"]}
     path.mkdir(exist_ok=False)
     for i, a in enumerate("xyz"):
         tifffile.imwrite(path / (a + ".tif"), p[..., i], metadata=None)
@@ -125,24 +127,26 @@ def inspect_shape(y, m):
     )
 
 
-def propose(q, v, o):
+def propose(q, v, o, step=1):
     m = q[..., 0] < 0
     require(
         v.ndim == 3
         and v.dtype == np.uint8
         and o.shape == (3,)
-        and np.isfinite(o).all(),
+        and np.isfinite(o).all()
+        and np.array_equal(o, np.round(o)),
         "Expected uint8 volume ZYX and an origin vector",
     )
     require(inside(v, o, q[~m]), "Wrong CT or registration")
     g = geometry(q, m).astype(np.float32)
-    z = stitch(q, m, v, o)
+    old = previous(q, m, v, o)
+    z = stitch(q, m, v, o, step, prior=old)
     require(
         np.array_equal(z[~m], q[~m]) and inside(v, o, z) and inside(v, o, g),
         "Proposal outside CT or changed observations",
     )
     r = align(plate(q, m), m, v, o).astype(np.float32)
-    return {"Input": q, "Geometry": g, "RimFit": r, "PlyStitch": z}
+    return {"Input": q, "Geometry": g, "RimFit": r, "v0.1": old, "PlyStitch": z}
 
 
 def apply(p, step, changes):

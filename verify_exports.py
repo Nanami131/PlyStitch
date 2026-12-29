@@ -70,8 +70,10 @@ def verify(folder, tmp, official):
     merge(src, [folder / "edited.json"], changed)
     if official:
         check(changed, load_tifxyz)
+    unedited = tmp / "unedited.tifxyz"
+    merge(src, [folder / "0.json"], unedited)
     require(
-        not np.array_equal(read(changed)[0], read(tmp / (items[0][0] + ".tifxyz"))[0]),
+        not np.array_equal(read(changed)[0], read(unedited)[0]),
         "Correction not applied",
     )
     record = folder / "0.json"
@@ -92,7 +94,7 @@ def verify(folder, tmp, official):
             continue
         raise AssertionError(f"Invalid merge accepted in test {j}")
     print(
-        "Verified 21 patches, six parent grids, one correction and three invalid merge requests."
+        "Verified 23 patches, six parent grids, one correction and three invalid merge requests."
     )
 
 

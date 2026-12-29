@@ -37,6 +37,6 @@ def bundle(out, count):
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument("output", type=Path)
-    a.add_argument("--count", type=int, default=6)
+    a.add_argument("--count", type=int, default=7)
     args = a.parse_args()
     bundle(args.output, args.count)

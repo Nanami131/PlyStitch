@@ -22,7 +22,7 @@ def report(rows, expected):
         assert method not in groups[key]
         groups[key][method] = r
     assert len(groups) == expected
-    methods = ["main", "Koiter", "RimFit", "Koiter+RimFit", "PlyStitch"]
+    methods = ["main", "Koiter", "RimFit", "Koiter+RimFit", "v0.1", "PlyStitch"]
     print(
         f"{len(groups)} masks on {len(set(k[2].split('-')[0] for k in groups))} scrolls"
     )
