@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlyStitch · Inspect a repair</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1014;--ink:#f3f5f5;--sub:#a6b7bf;--line:#34434b;--mint:#77f3cd;--gold:#ffc379}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.43 system-ui,sans-serif}
+main{max-width:1520px;margin:auto;padding:14px 28px}
+header,.row,.bar,.colhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:0 0 14px;margin-bottom:14px}
+h1{font-family:Georgia,serif;font-weight:normal;letter-spacing:-1px;font-size:31px;margin:0 5px 0 0}
+#badge,.tag{font:600 11px/1.2 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--mint)}
+select,button{font:inherit;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:#172229;color:var(--ink);cursor:pointer}
+select{max-width:100%}
+button:hover,select:hover{border-color:var(--mint)}
+button:disabled{opacity:.43;cursor:default}
+button.on,button.primary{background:var(--mint);border-color:var(--mint);color:#071510}
+#pick{min-width:280px;font-size:15px}
+.spacer{flex:1}
+#note{margin:8px 0 16px;color:#d9e1e4;font-size:15px}
+.bar{padding:8px 0}
+#z{min-width:100px;flex:1}
+input{accent-color:var(--mint);vertical-align:middle}
+label,small,#info,footer,summary,.key,.stat{color:var(--sub);font-size:13px}
+#depth{font:16px monospace;min-width:82px}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.column{border:1px solid var(--line);border-radius:9px;background:#11191e;overflow:hidden;min-width:0}
+.colhead{padding:10px 14px;font-weight:600}
+.colhead>span:first-child{width:11px;height:11px;border-radius:100%;background:var(--gold)}
+#right .colhead>span:first-child{background:var(--mint)}
+.plot{width:100%;display:grid;grid-template-columns:34% 66%;border-top:1px solid var(--line);background:#050708}
+figure{margin:0;display:flex;flex-direction:column;justify-content:center;position:relative}
+figure+figure{border-left:1px solid var(--line)}
+canvas{display:block;width:100%;height:auto;cursor:crosshair}
+figcaption{position:absolute;top:6px;left:6px;background:#0b1014c9;font:11px monospace;letter-spacing:.5px;padding:4px 6px;border-radius:3px;pointer-events:none}
+.stat{border-top:1px solid var(--line);padding:9px 14px;min-height:39px}
+#msg{font-size:14px;min-height:21px;color:var(--gold)}
+#legend{margin:10px 0;color:var(--sub);font-size:13px}
+summary{cursor:pointer;color:var(--mint);padding:8px 0}
+.edit{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+details{max-width:1000px} a{color:var(--mint)}
+footer{padding:18px 0}
+@media(max-width:1100px){#pair{grid-template-columns:100%}main{padding:14px}.plot{grid-template-columns:34% 66%}}
+@media(max-width:580px){main{padding:10px}.bar{gap:4px}.stat{font-size:12px}#pick{min-width:0;flex:1}.plot{grid-template-columns:36% 64%}.colhead{padding:8px}.colhead .spacer{display:none}button{padding:6px 9px}#z{min-width:120px}#pair{gap:8px}#badge{display:none}}
+</style>
+<main>
+<header><h1>PlyStitch</h1><span id="badge">CT review</span><div class="spacer"></div>
+<button id="prev" aria-label="Previous case">←</button><select id="pick" aria-label="Select a case"></select><button id="next" aria-label="Next case">→</button>
+</header>
+<div class="row"><span class="tag" id="tag"></span><b id="info"></b></div>
+<p id="note">Loading the local CT volume…</p>
+<div class="bar"><b id="depth"></b><button id="back">−</button><input id="z" type="range" aria-label="XY section Z"><button id="fwd">+</button>
+<label>Zoom <select id="zoom"><option value="1">1×</option><option value="1.6">1.6×</option><option value="2.6">2.6×</option></select></label>
+<label><input type="checkbox" id="lines" checked> Traces</label>
+<label id="refbox"><input type="checkbox" id="truth"> Reference</label>
+<button id="home">Center</button><button id="diff">Largest difference</button>
+<label id="nativebox"><input type="checkbox" id="native"> Preview native merge</label></div>
+<div id="pair">
+<div id="left" class="column">
+<div class="colhead"><span></span><select id="method" aria-label="Comparison surface"></select><div class="spacer"></div><button id="before">Show input</button></div>
+<div class="plot"><figure><canvas width="360" height="420" id="ua"></canvas><figcaption>ON SURFACE</figcaption></figure><figure><canvas width="720" height="560" id="xa"></canvas><figcaption>XY · CT</figcaption></figure></div>
+<div class="stat" id="sa"></div></div>
+<div id="right" class="column">
+<div class="colhead"><span></span><b id="title">PlyStitch</b><div class="spacer"></div><button id="nudge">Place correction</button><button id="undo">Undo</button></div>
+<div class="plot"><figure><canvas width="360" height="420" id="ub"></canvas><figcaption>ON SURFACE</figcaption></figure><figure><canvas width="720" height="560" id="xb"></canvas><figcaption>XY · CT</figcaption></figure></div>
+<div class="stat" id="sb"></div></div>
+</div>
+<div id="legend">Click a surface to follow that grid point on the right proposal. The white line marks the slice. Dotted edges delimit the gap. Use ← → for depth. Hold Space to see raw CT.</div>
+<div class="edit"><div class="row"><label>Geometry <input id="mix" aria-label="CT refinement percent" min="0" max="100" value="100" type="range"> CT <span id="percent">100%</span></label><button id="reset">Reset repair</button>
+<div class="spacer"></div><button id="recipe">Save merge file</button><button id="download" class="primary">Download patch.tifxyz ↓</button></div>
+<div id="msg" role="status"></div></div>
+<details><summary>How to inspect, correct and export</summary>
+<p>Start with Input. Look for a sheet that continues across the missing outline. Compare the two orange and green traces at several depths, then hide them to check the unmarked CT. A bright ridge by itself cannot identify a wrap. Magenta dashes show the withheld reference when one exists.</p>
+<p>Move the slider to compare the geometric seed and its CT refinement. Choose Place correction and click the desired sheet close to the green line in the right XY view. This moves a small neighborhood in XY at fixed Z, tapering at the observed rim. Inspect adjacent depths again. Undo reverses the last edit. Changing cases discards unsaved edits. All reported scores describe the untouched proposals.</p>
+<p>Largest difference jumps to the most displaced proposed node relative to the selected method. A large difference marks a place to check. It does not measure accuracy. Preview native merge shows the bilinear surface through the knots that would be written back to a coarse grid. Turn the preview off to edit or download the dense patch.</p>
+<p>Download patch saves the current dense local grid in a ZIP. Unpack it before loading. For an existing gap, Save merge file records the proposal for the original grid. Use <code>python ply.py merge source.tifxyz new.tifxyz file.json</code> with the matching source. You can pass several files from one source. Only missing native knots are replaced, so the coarse result can differ between knots. Review both. Ignore a case to leave it unfilled.</p>
+</details>
+<footer>Level-0 CT and segments from <a href="https://scrollprize.org/data">Vesuvius Challenge open data</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · ATLAS-15k geometry by Samir Lerognon · Interpolated views and proposed surfaces. No transcription.</footer>
+</main>
+<script>
+const records=[{"title":"PHerc0009B \u00b7 20250919125302 / 2","tag":"Existing gap","note":"PHerc0009B. Scrub through the dark notch. Compare the surface strip and the interface above the air pocket. Click the strip to follow a point into XY.","sid":"20250919125302","k":2,"step":10,"first":"Koiter","z":2546,"origin":[2435,4368,3625],"shape":[243,76,239],"h":101,"w":101,"n":5641,"nodes":43,"center":[3747.5390625,4403.517578125,2547.08642578125],"stats":{"shortest":1.9418026208877563,"longest":2.1345021724700928,"folds":0},"warning":false,"roi":[17,165],"metrics":{"main":{"dark":22.3541925190569,"m7":null},"Koiter":{"dark":23.169650771139867,"m7":null},"RimFit":{"dark":13.774153518879631,"m7":null},"Koiter+RimFit":{"dark":13.36642439283815,"m7":null},"Geometry":{"dark":22.69101223187378,"m7":null},"PlyStitch":{"dark":10.299592270873958,"m7":null}},"source":"7b7996b025b193ed53ec785541ea2288bf9b124ad8a6bf01d28893a50229947c","lo":38,"hi":182},{"title":"PHerc0814 \u00b7 20250925182632 / 12","tag":"Existing gap","note":"PHerc0814. The dark oval in Koiter gives way to parallel fibers. RimFit has stronger m7 agreement here. Inspect both before choosing a surface.","sid":"20250925182632","k":12,"step":10,"first":"Koiter","z":2581,"origin":[2449,2150,2390],"shape":[247,149,183],"h":101,"w":81,"n":4261,"nodes":31,"center":[2485.093505859375,2228.85400390625,2580.66357421875],"stats":{"shortest":1.8702799081802368,"longest":2.140944719314575,"folds":0},"warning":false,"roi":[75,959],"metrics":{"main":{"dark":19.12696550105609,"m7":52.288195259328795},"Koiter":{"dark":17.97700070406008,"m7":52.33513259798169},"RimFit":{"dark":8.14362825627787,"m7":80.77915982163812},"Koiter+RimFit":{"dark":15.606665102088712,"m7":58.24923726824689},"Geometry":{"dark":14.644449659704295,"m7":76.74254869748886},"PlyStitch":{"dark":6.735508096690918,"m7":63.224595165454126}},"source":"aedfdf8df56aefffa30bbfbfbe8e0b10d14809ee0833b5ab7734fdceb460462e","lo":22,"hi":218},{"title":"PHerc0814 \u00b7 20250925161630 / 20","tag":"Existing gap","note":"Failure \u00b7 PHerc0814. The CT correction drifts into a dark band on a compressed grid. Geometry agrees better with m7. Leave this gap open unless you can verify the layer.","sid":"20250925161630","k":20,"step":10,"first":"RimFit","z":4522,"origin":[4442,3704,2699],"shape":[190,117,185],"h":81,"w":81,"n":2481,"nodes":15,"center":[2789.74462890625,3789.78759765625,4526.248046875],"stats":{"shortest":0.2707412838935852,"longest":2.074470281600952,"folds":0},"warning":true,"roi":[185,589],"metrics":{"main":{"dark":9.95566303909714,"m7":41.27367996775494},"Koiter":{"dark":5.562273276904474,"m7":91.3341394598952},"RimFit":{"dark":5.038291011688835,"m7":85.08665860540104},"Koiter+RimFit":{"dark":5.562273276904474,"m7":79.04070939137443},"Geometry":{"dark":5.723498589278517,"m7":92.86577992744861},"PlyStitch":{"dark":7.456670697299477,"m7":70.5763804917372}},"source":"247c305c03e8a11db39a1b318cb1679ec0220fea475e10f9b1f93f9c320ee5e5","lo":23,"hi":205},{"title":"PHerc0814 \u00b7 10/11 \u00b7 hidden XYZ","tag":"Development","note":"A sharp bend in PHerc0814. Switch on Reference and step through the fold. The repair still misses 42 nodes by more than four voxels.","sid":"10","k":11,"step":1,"first":"Koiter","z":6208,"origin":[6126,3455,3207],"shape":[167,98,137],"h":72,"w":72,"n":1941,"nodes":1941,"center":[3277.232666015625,3496.574462890625,6209.11376953125],"stats":{"shortest":1.88053560256958,"longest":2.135082721710205,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":2.649374622174041,"gt4":340},"Koiter":{"rmse":2.9139289604800114,"gt4":376},"RimFit":{"rmse":2.817323068514482,"gt4":352},"Koiter+RimFit":{"rmse":3.087119677041599,"gt4":391},"Geometry":{"rmse":1.8623730672876313,"gt4":79},"PlyStitch":{"rmse":1.5678114922870146,"gt4":42}},"source":"f5825a76399566d7ffebdb842b873100533428129f4276a5e849de71c6cdd3fd","lo":25,"hi":201},{"title":"PHerc1203 \u00b7 13/31 \u00b7 hidden XYZ","tag":"Holdout","note":"New scroll \u00b7 PHerc1203. The same solver removes the large outliers in this withheld disk. The dashed reference was never supplied to the repair.","sid":"13","k":31,"step":1,"first":"Koiter","z":8711,"origin":[8632,3650,2840],"shape":[157,38,154],"h":72,"w":72,"n":1941,"nodes":1941,"center":[2918.198974609375,3671.283447265625,8710.6796875],"stats":{"shortest":1.9217089414596558,"longest":2.0986785888671875,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":1.3722115210809085,"gt4":0},"Koiter":{"rmse":1.6175746495850345,"gt4":50},"RimFit":{"rmse":1.2629973192562352,"gt4":8},"Koiter+RimFit":{"rmse":1.3267352240547572,"gt4":18},"Geometry":{"rmse":1.4888357549712543,"gt4":16},"PlyStitch":{"rmse":0.5688974921096163,"gt4":0}},"source":"bf8c1918a05a801beb5f42379dd2d9422dc5fcf3ccdf4758f76d510d5b4d9edb","lo":29,"hi":185},{"title":"PHerc1203 \u00b7 13/23 \u00b7 hidden XYZ","tag":"Holdout","note":"Failure \u00b7 PHerc1203. Fourteen severe errors here versus zero for Koiter and RimFit. A smooth trace alone cannot establish which sheet is right.","sid":"13","k":23,"step":1,"first":"Koiter","z":7050,"origin":[6973,3902,2274],"shape":[156,56,155],"h":72,"w":72,"n":1941,"nodes":1941,"center":[2352.24169921875,3920.947265625,7050.7021484375],"stats":{"shortest":1.8789398670196533,"longest":2.1093087196350098,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":1.0962718145485189,"gt4":0},"Koiter":{"rmse":0.8548697807965108,"gt4":0},"RimFit":{"rmse":0.9492466194303948,"gt4":0},"Koiter+RimFit":{"rmse":0.8311313380616002,"gt4":0},"Geometry":{"rmse":0.6927498247496913,"gt4":0},"PlyStitch":{"rmse":1.1849492134059914,"gt4":14}},"source":"51386dc179291190e49ea7601a5022c2a411cda5e9922d77082a8ddf86c54da5","lo":36,"hi":183},{"title":"PHerc0800 \u00b7 7/35 \u00b7 hidden XYZ","tag":"Development","note":"Failure \u00b7 PHerc0800. A localized kink is rounded away. RimFit leaves fewer severe errors. Compare the sharp turn in the hidden reference.","sid":"7","k":35,"step":1,"first":"RimFit","z":12713,"origin":[12629,7164,4260],"shape":[164,128,141],"h":72,"w":72,"n":1941,"nodes":1941,"center":[4330.4619140625,7225.7158203125,12712.720703125],"stats":{"shortest":1.9653671979904175,"longest":3.092434883117676,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":2.3600809711283204,"gt4":164},"Koiter":{"rmse":1.7389404889702462,"gt4":73},"RimFit":{"rmse":1.5697432722863183,"gt4":49},"Koiter+RimFit":{"rmse":1.6175279222006609,"gt4":76},"Geometry":{"rmse":2.0484672313507946,"gt4":168},"PlyStitch":{"rmse":1.5997418920736244,"gt4":73}},"source":"7412d0aed4024cea18d56f883a090100317afaf07f98762eb8ff3ec983a1e5b7","lo":41,"hi":174},{"title":"PHerc0009B \u00b7 20250919064353 / 10","tag":"Existing gap","note":"PHerc0009B. Check the compacted layers near the ends of the repair. This opening was present in the source segment.","sid":"20250919064353","k":10,"step":10,"first":"main","z":4477,"origin":[4358,4102,5878],"shape":[231,96,233],"h":101,"w":101,"n":5741,"nodes":44,"center":[5990.69580078125,4148.74658203125,4475.88037109375],"stats":{"shortest":1.9511052370071411,"longest":2.0845324993133545,"folds":0},"warning":false,"roi":[139,78],"metrics":{"main":{"dark":6.68873018637868,"m7":null},"Koiter":{"dark":7.159031527608431,"m7":null},"RimFit":{"dark":6.218428845148929,"m7":null},"Koiter+RimFit":{"dark":7.124194391221042,"m7":null},"Geometry":{"dark":7.176450095802125,"m7":null},"PlyStitch":{"dark":5.8526389130813445,"m7":null}},"source":"47ccc3d48f59878f5bf9a8794934f9804d86b812b51464c19809e5c12e075989","lo":40,"hi":185},{"title":"PHerc0009B \u00b7 20250919064353 / 14","tag":"Existing gap","note":"PHerc0009B. Move between slices to see how the texture changes. Compare the dark patches inside the dotted boundary.","sid":"20250919064353","k":14,"step":10,"first":"RimFit","z":5546,"origin":[5446,3854,2460],"shape":[210,89,234],"h":91,"w":101,"n":5051,"nodes":38,"center":[2571.772705078125,3896.21142578125,5547.47119140625],"stats":{"shortest":1.9004770517349243,"longest":2.2031657695770264,"folds":0},"warning":false,"roi":[194,260],"metrics":{"main":{"dark":17.541080974064542,"m7":null},"Koiter":{"dark":17.620273213225104,"m7":null},"RimFit":{"dark":15.977034250643438,"m7":null},"Koiter+RimFit":{"dark":15.244506038408238,"m7":null},"Geometry":{"dark":17.580677093644823,"m7":null},"PlyStitch":{"dark":13.482478717085725,"m7":null}},"source":"f8731ad7eb1c989e6b0abd6ace047dab0e66257abc2ba707d472c150acc7a68b","lo":31,"hi":179},{"title":"PHerc0009B \u00b7 20250919125302 / 7","tag":"Existing gap","note":"PHerc0009B. Check whether the proposed bridge stays on the same band as its two ends. The neighboring sheet is close.","sid":"20250919125302","k":7,"step":10,"first":"RimFit","z":3033,"origin":[2926,4230,4575],"shape":[214,62,218],"h":91,"w":91,"n":4761,"nodes":36,"center":[4684.06005859375,4263.65576171875,3033.4404296875],"stats":{"shortest":1.9747509956359863,"longest":2.1253583431243896,"folds":0},"warning":false,"roi":[44,119],"metrics":{"main":{"dark":12.455366519638732,"m7":null},"Koiter":{"dark":11.909262759924385,"m7":null},"RimFit":{"dark":8.842680109220751,"m7":null},"Koiter+RimFit":{"dark":10.354967443814326,"m7":null},"Geometry":{"dark":13.106490233144296,"m7":null},"PlyStitch":{"dark":6.679269061121613,"m7":null}},"source":"fae96b251be58b611dd2c5e0bad9e5d721fabc4cd90498adac705baf53775ea0","lo":53,"hi":197},{"title":"PHerc0009B \u00b7 20250919125302 / 15","tag":"Existing gap","note":"PHerc0009B. Geometry alone has fewer dark samples in this opening. Slide the correction back toward the seed to inspect the difference.","sid":"20250919125302","k":15,"step":10,"first":"Geometry","z":4705,"origin":[4598,3972,4845],"shape":[213,72,212],"h":91,"w":91,"n":4761,"nodes":36,"center":[4952.04443359375,4008.690673828125,4705.10595703125],"stats":{"shortest":1.930519700050354,"longest":2.101425886154175,"folds":0},"warning":false,"roi":[129,105],"metrics":{"main":{"dark":8.56962822936358,"m7":null},"Koiter":{"dark":9.304767905902121,"m7":null},"RimFit":{"dark":9.682839739550515,"m7":null},"Koiter+RimFit":{"dark":9.66183574879227,"m7":null},"Geometry":{"dark":5.8601134215500945,"m7":null},"PlyStitch":{"dark":8.128544423440454,"m7":null}},"source":"ce725c22d558b4ce0392c6dbe61eb2a0a8ed12d2f65daf13c9a9b465283c549b","lo":43,"hi":187},{"title":"PHerc0814 \u00b7 20250925161630 / 2","tag":"Existing gap","note":"PHerc0814. A crease passes through the gap. Follow the green trace into the compressed area before accepting any repair.","sid":"20250925161630","k":2,"step":10,"first":"main","z":2033,"origin":[1904,3550,3508],"shape":[261,202,151],"h":111,"w":91,"n":5241,"nodes":39,"center":[3582.530517578125,3653.767578125,2032.2646484375],"stats":{"shortest":1.8800855875015259,"longest":2.2204995155334473,"folds":0},"warning":false,"roi":[49,825],"metrics":{"main":{"dark":8.509826369013547,"m7":43.44590726960504},"Koiter":{"dark":10.227055905361572,"m7":41.46155313871399},"RimFit":{"dark":4.712841060866247,"m7":48.8074794886472},"Koiter+RimFit":{"dark":8.147300133562299,"m7":43.0452203777905},"Geometry":{"dark":7.67029192902118,"m7":43.52222858233162},"PlyStitch":{"dark":3.0146918526998667,"m7":48.444953253195955}},"source":"89f6f9afc101a3cb15bf1a08993fb3221ad2dd1643646dd0225a3c54f15937fb","lo":18,"hi":218},{"title":"PHerc0814 \u00b7 20250925182632 / 9","tag":"Existing gap","note":"PHerc0814. Koiter has fewer dark samples here. Inspect local bends across multiple slices.","sid":"20250925182632","k":9,"step":10,"first":"Koiter","z":2576,"origin":[2439,2944,3712],"shape":[271,253,123],"h":111,"w":101,"n":5731,"nodes":43,"center":[3779.21240234375,3066.760498046875,2575.123779296875],"stats":{"shortest":1.5915576219558716,"longest":2.0952138900756836,"folds":0},"warning":false,"roi":[66,342],"metrics":{"main":{"dark":12.336415983248997,"m7":33.187925318443554},"Koiter":{"dark":9.771418600593265,"m7":35.59588204501832},"RimFit":{"dark":12.109579480020939,"m7":41.633222823242015},"Koiter+RimFit":{"dark":9.596928982725528,"m7":36.36363636363637},"Geometry":{"dark":13.191415110800907,"m7":38.771593090211134},"PlyStitch":{"dark":10.905601116733553,"m7":38.45751177804921}},"source":"95c60174c3c1f5d356d9091aee2233308772d6a20512d77db292b9c67a9cd465","lo":20,"hi":213},{"title":"PHerc0814 \u00b7 20250925204843 / 19","tag":"Existing gap","note":"PHerc0814. Watch the change in curvature. High m7 support does not establish continuity through a physical break.","sid":"20250925204843","k":19,"step":10,"first":"main","z":2634,"origin":[2505,2921,4089],"shape":[236,195,144],"h":91,"w":71,"n":2181,"nodes":12,"center":[4182.142578125,3011.254150390625,2628.248779296875],"stats":{"shortest":1.8147262334823608,"longest":3.3427364826202393,"folds":0},"warning":false,"roi":[112,668],"metrics":{"main":{"dark":13.709307657038055,"m7":26.455754241173775},"Koiter":{"dark":10.499770747363595,"m7":71.11416781292985},"RimFit":{"dark":6.419073819348922,"m7":100.0},"Koiter+RimFit":{"dark":9.949564419990828,"m7":83.53966070609812},"Geometry":{"dark":6.694176983035305,"m7":100.0},"PlyStitch":{"dark":4.630903255387437,"m7":100.0}},"source":"e30946934cc4c59d08506b9bdefe2c252aa0b9d58847a6333469b3514dabb969","lo":18,"hi":214},{"title":"PHerc0814 \u00b7 20250925204843 / 41","tag":"Existing gap","note":"PHerc0814. The methods disagree near a fold. Compare the geometry-only surface with its CT correction.","sid":"20250925204843","k":41,"step":10,"first":"RimFit","z":4045,"origin":[3933,4022,1903],"shape":[209,144,224],"h":91,"w":91,"n":4661,"nodes":35,"center":[2016.4818115234375,4114.51123046875,4044.420166015625],"stats":{"shortest":1.9058643579483032,"longest":2.0962843894958496,"folds":0},"warning":false,"roi":[188,1310],"metrics":{"main":{"dark":9.80476292641064,"m7":31.945934348852177},"Koiter":{"dark":10.705857112207681,"m7":36.19394979618108},"RimFit":{"dark":13.666595151255095,"m7":34.90667238789959},"Koiter+RimFit":{"dark":13.108774940999785,"m7":37.9746835443038},"Geometry":{"dark":10.791675606093113,"m7":33.55503110920403},"PlyStitch":{"dark":12.164771508260031,"m7":31.581205749839093}},"source":"8f474c5ff8f50009e563fb80b616abe0a7c8977f6418b8969441874796b5c369","lo":19,"hi":205},{"title":"PHerc0814 \u00b7 20250925212701 / 2","tag":"Existing gap","note":"PHerc0814. Weak m7 support across the gap. A neighboring wrap can look just as convincing in one section.","sid":"20250925212701","k":2,"step":10,"first":"RimFit","z":2416,"origin":[2294,3380,3093],"shape":[260,252,79],"h":101,"w":91,"n":4651,"nodes":34,"center":[3126.543701171875,3498.326904296875,2418.696044921875],"stats":{"shortest":1.8551037311553955,"longest":2.099769115447998,"folds":0},"warning":false,"roi":[34,70],"metrics":{"main":{"dark":14.470006450225759,"m7":22.59729090518168},"Koiter":{"dark":12.470436465276284,"m7":27.692969253923888},"RimFit":{"dark":11.782412384433455,"m7":32.20812728445496},"Koiter+RimFit":{"dark":10.23435820253709,"m7":28.509997849924744},"Geometry":{"dark":15.502042571490001,"m7":31.799612986454527},"PlyStitch":{"dark":11.760911631907117,"m7":24.446355622446784}},"source":"a8774aae27aa7b122aa4a9f858dc3aef56a482bfaab4a21feebe7ed3917df509","lo":13,"hi":219},{"title":"PHerc0175A \u00b7 4/7 \u00b7 hidden XYZ","tag":"Development","note":"PHerc0175A. One severe outlier remains. Koiter plus RimFit does slightly better in this case.","sid":"4","k":7,"step":1,"first":"main","z":10352,"origin":[10274,5167,5361],"shape":[157,120,111],"h":72,"w":72,"n":1941,"nodes":1941,"center":[5429.1650390625,5236.54931640625,10352.2060546875],"stats":{"shortest":1.8493086099624634,"longest":2.1253411769866943,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":4.497939916915866,"gt4":713},"Koiter":{"rmse":1.4989392735743425,"gt4":9},"RimFit":{"rmse":2.4519324971157412,"gt4":230},"Koiter+RimFit":{"rmse":1.0168873261452998,"gt4":0},"Geometry":{"rmse":2.5670528260519236,"gt4":271},"PlyStitch":{"rmse":1.0350865327869359,"gt4":1}},"source":"f1b893f4e31e31a630cb891daaf32f0978ca48817a977adfd42b0ce1394f64d1","lo":26,"hi":189},{"title":"PHerc0826 \u00b7 10/39 \u00b7 hidden XYZ","tag":"Development","note":"PHerc0826. Inspect the dropout on the main solver and compare the two CT-guided approaches.","sid":"10","k":39,"step":1,"first":"main","z":6958,"origin":[6883,4849,3844],"shape":[152,58,155],"h":72,"w":72,"n":1941,"nodes":1941,"center":[3923.140380859375,4885.71142578125,6958.38232421875],"stats":{"shortest":1.934397578239441,"longest":2.1223106384277344,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":2.577758562122975,"gt4":246},"Koiter":{"rmse":1.116007028121121,"gt4":0},"RimFit":{"rmse":0.8650438844021314,"gt4":0},"Koiter+RimFit":{"rmse":0.5724244574608041,"gt4":0},"Geometry":{"rmse":1.573012392200166,"gt4":13},"PlyStitch":{"rmse":0.6685572963322608,"gt4":0}},"source":"3aad9478266deb008cfabb0a1e0aa346d2d7f8119addab4326cbb308ec8a9ca8","lo":28,"hi":204},{"title":"PHerc0846B \u00b7 13/3 \u00b7 hidden XYZ","tag":"Holdout","note":"New scroll \u00b7 PHerc0846B. This small absolute improvement is easiest to see with the reference enabled.","sid":"13","k":3,"step":1,"first":"RimFit","z":7587,"origin":[7508,3942,3324],"shape":[156,86,161],"h":72,"w":72,"n":1941,"nodes":1941,"center":[3404.6064453125,3992.49462890625,7586.84130859375],"stats":{"shortest":1.91751229763031,"longest":2.0756020545959473,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":0.8956750287143913,"gt4":0},"Koiter":{"rmse":0.6830548246399084,"gt4":0},"RimFit":{"rmse":0.5510749360480834,"gt4":0},"Koiter+RimFit":{"rmse":0.5319779530861112,"gt4":0},"Geometry":{"rmse":0.6676396438126174,"gt4":0},"PlyStitch":{"rmse":0.3539176550154023,"gt4":0}},"source":"b2d4d416803aaada417e50d063bfb8908298e74f28e5130c57a6beefc1ba101d","lo":43,"hi":198},{"title":"PHerc0846B \u00b7 13/15 \u00b7 hidden XYZ","tag":"Holdout","note":"New scroll \u00b7 PHerc0846B. A circle with clear structure in the source CT. Compare the two ends as the sheet turns.","sid":"13","k":15,"step":1,"first":"Koiter","z":5889,"origin":[5810,3695,4580],"shape":[157,130,110],"h":72,"w":72,"n":1941,"nodes":1941,"center":[4635.642578125,3759.301025390625,5888.9716796875],"stats":{"shortest":1.945658564567566,"longest":2.084321975708008,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":1.277460948933584,"gt4":0},"Koiter":{"rmse":1.2350786493139583,"gt4":1},"RimFit":{"rmse":1.1509120346847184,"gt4":13},"Koiter+RimFit":{"rmse":1.120183555889756,"gt4":3},"Geometry":{"rmse":0.7931617657023158,"gt4":0},"PlyStitch":{"rmse":0.5267039276050137,"gt4":0}},"source":"576918e3e98b2a611bcfb4b01b3a46f02e0cf1e8a3350ce5879897663785f963","lo":33,"hi":198},{"title":"PHerc1203 \u00b7 13/39 \u00b7 hidden XYZ","tag":"Holdout","note":"New scroll \u00b7 PHerc1203. The main solver has a large dropout. RimFit has the lowest RMSE on this crop.","sid":"13","k":39,"step":1,"first":"main","z":11893,"origin":[11813,1926,3468],"shape":[160,88,153],"h":72,"w":72,"n":1941,"nodes":1941,"center":[3541.999755859375,1956.5655517578125,11892.912109375],"stats":{"shortest":1.9178937673568726,"longest":2.2113068103790283,"folds":0},"warning":false,"roi":null,"metrics":{"main":{"rmse":2.8312252282101826,"gt4":388},"Koiter":{"rmse":0.7362963418741731,"gt4":0},"RimFit":{"rmse":0.4538077052784391,"gt4":0},"Koiter+RimFit":{"rmse":0.548593267827028,"gt4":0},"Geometry":{"rmse":0.9745309797254738,"gt4":0},"PlyStitch":{"rmse":0.5383532992642727,"gt4":0}},"source":"0b21c0f2f069503a642dd83a44e631f7613feb6820c958918f4db8dfed026d01","lo":30,"hi":185}];
+"use strict";
+const el=id=>document.getElementById(id), clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const unpack=(data,Type)=>new Type(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
+let page=-1,r,grid,ct,rim,current,historyStack=[],armed=false,x0,y0,z,hide=false;
+const keys=["Input","main","Koiter","RimFit","Koiter+RimFit","Geometry","Reference","PlyStitch"];
+const display={"main":"VC main","Koiter":"Koiter #3090","Geometry":"Bend only","Reference":"Hidden reference"};
+function select(i){
+ page=(i+records.length)%records.length;
+ el("pick").value=page;
+ el("note").textContent="Loading local CT…";
+ grid=null;
+ for(const key of ["recipe","download","nudge","reset","undo","mix"])el(key).disabled=true;
+ const s=document.createElement("script");
+ s.src="slices/"+page+".js";
+ s.onerror=()=>el("note").textContent="Keep the slices folder beside review.html. Extract the full archive first.";
+ s.onload=()=>s.remove();
+ document.body.appendChild(s);
+}
+function openRecord(index,data){
+ if(index!==page)return;
+ r=records[page];
+ ct=unpack(data.ct,Uint8Array);rim=unpack(data.rim,Float32Array);
+ grid=Object.fromEntries(Object.entries(data.grids).map(([k,v])=>[k,unpack(v,Float32Array)]));
+ el("method").replaceChildren(...keys.filter(k=>grid[k]).map(k=>new Option(display[k]||k,k)));
+ el("method").value=r.first;
+ el("info").textContent=r.title+"   ·   "+r.n.toLocaleString()+" proposed nodes"+(r.step>1?"  /  "+r.nodes+" native":"");
+ el("note").textContent=r.note;
+ el("tag").textContent=r.tag;
+ el("z").min=r.origin[0]; el("z").max=r.origin[0]+r.shape[0]-1;
+ el("refbox").hidden=!grid.Reference;el("truth").checked=false;
+ el("recipe").hidden=!r.roi;
+ el("nativebox").hidden=r.step===1;el("native").checked=false;
+ for(const k of ["recipe","download","nudge","reset","mix"])el(k).disabled=false;
+ el("mix").value=100;
+ home();reset();
+}
+function home(){
+ if(!grid)return;
+ [x0,y0]=r.center; z=r.z; el("zoom").value="1";el("z").value=z;
+}
+function brightness(value){
+ return clamp((value-r.lo)*245/(r.hi-r.lo)+5,0,255);
+}
+function read(x,y,z){
+ x-=r.origin[2]; y-=r.origin[1]; z-=r.origin[0];
+ const [D,H,W]=r.shape, a=Math.floor(x),b=Math.floor(y),c=Math.floor(z);
+ if(a<0||b<0||c<0||a+1>=W||b+1>=H||c+1>=D)return 0;
+ const s=W*H, k=c*s+b*W+a, u=x-a,v=y-b,w=z-c;
+ return ((ct[k]*(1-u)+ct[k+1]*u)*(1-v)+(ct[k+W]*(1-u)+ct[k+W+1]*u)*v)*(1-w)
+       +((ct[k+s]*(1-u)+ct[k+s+1]*u)*(1-v)+(ct[k+s+W]*(1-u)+ct[k+s+W+1]*u)*v)*w;
+}
+function pixel(data,k,c){data[k]=data[k+1]=data[k+2]=c;data[k+3]=255}
+function uv(id,p){
+ const a=el(id),ctx=a.getContext("2d"),W=a.width,H=a.height,img=ctx.createImageData(W,H),data=img.data;
+ const f=Math.min((W-6)/(r.w-1),(H-6)/(r.h-1)),x=(W-f*(r.w-1))/2,y=(H-f*(r.h-1))/2;
+ a.map=[f,x,y];
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+  let u=(i-x)/f,v=(j-y)/f;
+  const c=Math.floor(u),b=Math.floor(v);
+  if(c<0||b<0||c>=r.w-1||b>=r.h-1)continue;
+  u-=c;v-=b;
+  const q=b*r.w+c;
+  let A=q*3,B=A+3,C=A+3*r.w;
+  if(u+v>1){A+=3*(1+r.w);[B,C]=[C,B];u=1-u;v=1-v;}
+  if(p[A]<0||p[B]<0||p[C]<0)continue;
+  const t=1-u-v;
+  pixel(data,4*(j*W+i),brightness(read(p[A]*t+p[B]*u+p[C]*v,p[A+1]*t+p[B+1]*u+p[C+1]*v,p[A+2]*t+p[B+2]*u+p[C+2]*v)));
+ }
+ ctx.putImageData(img,0,0);
+ if(!el("lines").checked||hide)return;
+ ctx.fillStyle="#ffca78";
+ for(let k=0;k<rim.length;k++)if(rim[k]===1&&k%3!==0)ctx.fillRect(x+f*(k%r.w)-1,y+f*Math.floor(k/r.w)-1,2.4,2.4);
+ ctx.lineWidth=1.5;ctx.strokeStyle="white";ctx.beginPath();
+ sections(p,(a,b)=>{ctx.moveTo(x+a.u*f,y+a.v*f);ctx.lineTo(x+b.u*f,y+b.v*f)});
+ ctx.stroke();
+}
+function sections(p,callback){
+ function edge(a,b){
+  const t=(z-p[3*a+2])/(p[3*b+2]-p[3*a+2]),s=1-t;
+  return {x:p[3*a]*s+p[3*b]*t,y:p[3*a+1]*s+p[3*b+1]*t,u:a%r.w*s+b%r.w*t,v:Math.floor(a/r.w)*s+Math.floor(b/r.w)*t};
+ }
+ function tri(a,b,c){
+  if(p[3*a]<0||p[3*b]<0||p[3*c]<0)return;
+  const i=p[3*a+2]>z,j=p[3*b+2]>z,k=p[3*c+2]>z;
+  if(i===j&&i===k)return;
+  if(i===j)callback(edge(c,a),edge(c,b));
+  else if(i===k)callback(edge(b,a),edge(b,c));
+  else callback(edge(a,b),edge(a,c));
+ }
+ for(let j=0;j<r.h-1;j++)for(let i=0;i<r.w-1;i++){
+  const a=j*r.w+i;tri(a,a+1,a+r.w);tri(a+1+r.w,a+r.w,a+1);
+ }
+}
+function xy(id,p,color){
+ const a=el(id),ctx=a.getContext("2d"),W=a.width,H=a.height,img=ctx.createImageData(W,H),data=img.data;
+ const f=W*Number(el("zoom").value)/Math.min(Math.max(r.shape[2],r.shape[1]*W/H),205);
+ const left=x0-W/(2*f),top=y0-H/(2*f);
+ a.map=[f,left,top];
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+  const x=Math.round(left+i/f)-r.origin[2],y=Math.round(top+j/f)-r.origin[1];
+  if(x>=0&&x<r.shape[2]&&y>=0&&y<r.shape[1])pixel(data,4*(j*W+i),brightness(ct[((z-r.origin[0])*r.shape[1]+y)*r.shape[2]+x]));
+ }
+ ctx.putImageData(img,0,0);
+ if(hide||!el("lines").checked)return;
+ function plot(q,col,dash){
+  ctx.strokeStyle=col;ctx.lineWidth=2.6;ctx.lineCap="round";ctx.beginPath();
+  sections(q,(a,b)=>{if(dash&&Math.floor(a.u+a.v)%3===0)return;ctx.moveTo((a.x-left)*f,(a.y-top)*f);ctx.lineTo((b.x-left)*f,(b.y-top)*f)});
+  ctx.stroke();
+ }
+ plot(p,color,false);
+ if(grid.Reference&&el("truth").checked)plot(grid.Reference,"#ff76ba",true);
+ ctx.fillStyle="#f4f4f4";ctx.fillRect(22,H-24,10*f,3);ctx.font="18px monospace";ctx.fillText("10 vx",22,H-34);
+}
+function stats(method){
+ if(method==="Input")return "Gap open · observed grid only";
+ if(method==="Reference")return "Withheld geometry · evaluation only";
+ let m=(r.metrics||{})[method];
+ if(!m)return "Proposed geometry · no reference surface";
+ if(m.rmse!=null)return "RMSE "+m.rmse.toFixed(3)+" vx   ·   "+m.gt4+" above 4 vx";
+ return "CT below rim P10   "+m.dark.toFixed(1)+"%"+(m.m7==null?"":"   ·   m7 ≥ 128   "+m.m7.toFixed(1)+"%")+"   ·   proxies only";
+}
+function shown(){
+ if(!el("native").checked||r.step===1)return current;
+ const q=new Float32Array(current.length),s=r.step;
+ for(let j=0;j<r.h;j++)for(let i=0;i<r.w;i++){
+  const y=Math.min(j-j%s,r.h-1-s),x=Math.min(i-i%s,r.w-1-s);
+  const u=(i-x)/s,v=(j-y)/s;
+  for(let k=0;k<3;k++){
+   const a=(y*r.w+x)*3+k,b=a+s*3,c=a+s*r.w*3,d=c+s*3;
+   q[3*(j*r.w+i)+k]=(1-v)*((1-u)*current[a]+u*current[b])+v*((1-u)*current[c]+u*current[d]);
+  }
+ }
+ return q;
+}
+function jump(){
+ if(!grid)return;
+ const other=grid[el("method").value],q=shown();
+ let best=-1,at=0;
+ for(let j=0;j<rim.length;j++){
+  const i=j*3;
+  if(!rim[j]||other[i]<0)continue;
+  const d=Math.hypot(q[i]-other[i],q[i+1]-other[i+1],q[i+2]-other[i+2]);
+  if(d>best){best=d;at=i}
+ }
+ if(best<0)return;
+ x0=q[at];y0=q[at+1];z=Math.round(q[at+2]);
+ el("zoom").value="1.6";draw();
+ el("msg").textContent="Largest XYZ difference "+best.toFixed(2)+" voxels at row "+Math.floor(at/3/r.w)+", column "+(at/3%r.w)+". Inspect this point across adjacent sections."+(r.warning?" Check compressed or folded faces.":"");
+}
+function draw(){
+ if(!grid)return;
+ const method=el("method").value;
+ el("depth").textContent="Z "+z;el("z").value=z;
+ el("undo").disabled=!historyStack.length;
+ el("nudge").classList.toggle("on",armed);
+ el("nudge").textContent=armed?"Cancel correction":"Place correction";
+ el("percent").textContent=el("mix").value+"%";
+ el("title").textContent=historyStack.length||el("mix").value!=="100"?"Edited proposal":"PlyStitch";
+ el("sa").textContent=stats(method);
+ el("sb").textContent=historyStack.length||el("mix").value!=="100"?"Manual adjustment · inspect nearby sections":stats("PlyStitch");
+ const q=shown(),native=el("native").checked;
+ el("nudge").disabled=el("download").disabled=native;
+ el("diff").disabled=method==="Input";
+ if(native){
+  el("title").textContent="Native merge preview";
+  el("sb").textContent="Bilinear through retained knots · save a merge file to keep this edit";
+ }
+ uv("ua",grid[method]);uv("ub",q);
+ xy("xa",grid[method],"#ffbd66");xy("xb",q,"#6dffcf");
+ el("msg").textContent=armed?"Click the target within 7 voxels of the repair in the right CT panel.":r.warning?"Review carefully. An unusually short, stretched or folded face was detected.":"";
+}
+function reset(){
+ if(!grid)return;
+ historyStack=[];armed=false;
+ const t=Number(el("mix").value)/100;
+ current=grid.PlyStitch.map((v,i)=>t*v+(1-t)*grid.Geometry[i]);
+ draw();
+}
+function pos(e){
+ const c=e.currentTarget,b=c.getBoundingClientRect();
+ return [(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height];
+}
+function centerSurface(e){
+ if(!grid)return;
+ const [x,y]=pos(e),[f,l,t]=e.currentTarget.map;
+ const u=clamp(Math.round((x-l)/f),0,r.w-1),v=clamp(Math.round((y-t)/f),0,r.h-1);
+ const k=(v*r.w+u)*3;
+ const q=shown();x0=q[k];y0=q[k+1];z=Math.round(q[k+2]);draw();
+}
+function correct(e){
+ if(!grid)return;
+ const [a,b]=pos(e),[f,left,top]=e.currentTarget.map;
+ const x=left+a/f,y=top+b/f;
+ if(!armed){x0=x;y0=y;draw();return}
+ let d=7,anchor;
+ sections(current,(p,q)=>{
+  const dx=q.x-p.x,dy=q.y-p.y;
+  const t=clamp(((x-p.x)*dx+(y-p.y)*dy)/Math.max(1e-9,dx*dx+dy*dy),0,1);
+  const u=p.u+t*(q.u-p.u),v=p.v+t*(q.v-p.v),ex=x-p.x-t*dx,ey=y-p.y-t*dy;
+  const dist=Math.hypot(ex,ey);
+  if(rim[Math.round(v)*r.w+Math.round(u)]>2&&dist<d){d=dist;anchor={u,v,ex,ey}}
+ });
+ if(!anchor){el("msg").textContent="No editable trace nearby. Click closer to the middle of the repaired trace.";return}
+ const next=current.slice();
+ for(let j=0;j<rim.length;j++){
+  if(!rim[j])continue;
+  const dist2=(anchor.u-j%r.w)**2+(anchor.v-Math.floor(j/r.w))**2;
+  const w=Math.exp(-dist2/98)*Math.min(1,rim[j]/5);
+  next[3*j]+=anchor.ex*w;next[3*j+1]+=anchor.ey*w;
+  for(let k=0;k<2;k++)if(next[3*j+k]<r.origin[2-k]||next[3*j+k]>r.origin[2-k]+r.shape[2-k]-1){el("msg").textContent="Move outside the CT box. Try a smaller correction.";return}
+ }
+ historyStack.push(current);current=next;armed=false;draw();
+}
+function tiff(channel){
+ const size=4*r.h*r.w;
+ const entries=[[256,4,r.w],[257,4,r.h],[258,3,32],[259,3,1],[262,3,1],[273,4,0],[277,3,1],[278,4,r.h],[279,4,size],[284,3,1],[339,3,3]];
+ const start=8+2+12*entries.length+4;
+ entries[5][2]=start;
+ const a=new Uint8Array(start+size),d=new DataView(a.buffer);
+ d.setUint16(0,0x4949,true);d.setUint16(2,42,true);d.setUint32(4,8,true);d.setUint16(8,entries.length,true);
+ entries.forEach(([tag,type,val],i)=>{
+  const k=10+12*i;
+  d.setUint16(k,tag,true);d.setUint16(k+2,type,true);d.setUint32(k+4,1,true);d.setUint32(k+8,val,true);
+ });
+ for(let i=0;i<r.w*r.h;i++)d.setFloat32(start+4*i,current[3*i+channel],true);
+ return a;
+}
+function crc(bytes){
+ let c=0xffffffff;
+ for(const v of bytes){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}
+ return (c^0xffffffff)>>>0;
+}
+function archive(){
+ const encoder=new TextEncoder();
+ const id=crypto.randomUUID?crypto.randomUUID():"ply-"+Date.now();
+ const bbox=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
+ current.forEach((x,i)=>{const k=i%3;bbox[0][k]=Math.min(x,bbox[0][k]);bbox[1][k]=Math.max(x,bbox[1][k])});
+ const files={"x.tif":tiff(0),"y.tif":tiff(1),"z.tif":tiff(2),
+ "meta.json":encoder.encode(JSON.stringify({format:"tifxyz",type:"seg",uuid:id,scale:[.5,.5],bbox},null,2))};
+ const parts=[],central=[];
+ let off=0,total=0;
+ for(const [file,b] of Object.entries(files)){
+  const name=encoder.encode("patch.tifxyz/"+file);
+  const a=new Uint8Array(30),d=new DataView(a.buffer);
+  d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint16(12,0x21,true);
+  d.setUint32(14,crc(b),true);d.setUint32(18,b.length,true);d.setUint32(22,b.length,true);d.setUint16(26,name.length,true);
+  const h=new Uint8Array(46),cd=new DataView(h.buffer);
+  cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);h.set(a.subarray(4),6);cd.setUint32(42,off,true);
+  parts.push(a,name,b);central.push(h,name);
+  off+=30+name.length+b.length;total+=46+name.length;
+ }
+ const e=new Uint8Array(22),end=new DataView(e.buffer);
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,4,true);end.setUint16(10,4,true);end.setUint32(12,total,true);end.setUint32(16,off,true);
+ return new Blob([...parts,...central,e],{type:"application/zip"});
+}
+function recipe(){
+ const xyz=Array.from({length:r.h},(_,j)=>Array.from({length:r.w},(_,i)=>Array.from(current.subarray(3*(j*r.w+i),3*(j*r.w+i+1)))));
+ return JSON.stringify({source:r.source,k:r.k,roi:r.roi,step:r.step,xyz});
+}
+function save(blob,ext){
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=r.sid+"-"+r.k+ext;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function move(d){
+ if(!grid)return;
+ z=clamp(z+d,r.origin[0],r.origin[0]+r.shape[0]-1);draw();
+}
+records.forEach((v,i)=>el("pick").add(new Option(v.title,i)));
+el("pick").onchange=e=>select(Number(e.target.value));
+el("next").onclick=()=>select(page+1);el("prev").onclick=()=>select(page-1);
+el("method").onchange=draw;
+el("before").onclick=()=>{el("method").value="Input";draw()};
+el("zoom").onchange=el("lines").onchange=el("truth").onchange=draw;
+el("diff").onclick=jump;
+el("native").onchange=()=>{armed=false;draw()};
+el("home").onclick=()=>{home();draw()};
+el("z").oninput=e=>{z=Number(e.target.value);draw()};
+el("back").onclick=()=>move(-1);el("fwd").onclick=()=>move(1);
+el("mix").oninput=reset;
+el("reset").onclick=()=>{el("mix").value=100;reset()};
+el("ua").onclick=el("ub").onclick=centerSurface;
+el("xb").onclick=correct;
+el("nudge").onclick=()=>{armed=!armed;draw()};
+el("undo").onclick=()=>{if(historyStack.length)current=historyStack.pop();armed=false;draw()};
+el("recipe").onclick=()=>save(new Blob([recipe()],{type:"application/json"}),".json");
+el("download").onclick=()=>save(archive(),".zip");
+document.addEventListener("keydown",e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||["INPUT","SELECT"].includes(e.target.tagName))return;
+ if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();move(e.key==="ArrowLeft"?-1:1)}
+ if(e.code==="Space"){e.preventDefault();if(!hide){hide=true;draw()}}
+});
+document.addEventListener("keyup",e=>{if(e.code==="Space"&&hide){hide=false;draw()}});
+window.addEventListener("blur",()=>{if(hide){hide=false;draw()}});
+select(0);
+
+</script>
+</html>

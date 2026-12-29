@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlyStitch · Inspect a repair</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1014;--ink:#f3f5f5;--sub:#a6b7bf;--line:#34434b;--mint:#77f3cd;--gold:#ffc379}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.43 system-ui,sans-serif}
+main{max-width:1520px;margin:auto;padding:14px 28px}
+header,.row,.bar,.colhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:0 0 14px;margin-bottom:14px}
+h1{font-family:Georgia,serif;font-weight:normal;letter-spacing:-1px;font-size:31px;margin:0 5px 0 0}
+#badge,.tag{font:600 11px/1.2 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--mint)}
+select,button{font:inherit;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:#172229;color:var(--ink);cursor:pointer}
+select{max-width:100%}
+button:hover,select:hover{border-color:var(--mint)}
+button:disabled{opacity:.43;cursor:default}
+button.on,button.primary{background:var(--mint);border-color:var(--mint);color:#071510}
+#pick{min-width:280px;font-size:15px}
+.spacer{flex:1}
+#note{margin:8px 0 16px;color:#d9e1e4;font-size:15px}
+.bar{padding:8px 0}
+#z{min-width:100px;flex:1}
+input{accent-color:var(--mint);vertical-align:middle}
+label,small,#info,footer,summary,.key,.stat{color:var(--sub);font-size:13px}
+#depth{font:16px monospace;min-width:82px}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.column{border:1px solid var(--line);border-radius:9px;background:#11191e;overflow:hidden;min-width:0}
+.colhead{padding:10px 14px;font-weight:600}
+.colhead>span:first-child{width:11px;height:11px;border-radius:100%;background:var(--gold)}
+#right .colhead>span:first-child{background:var(--mint)}
+.plot{width:100%;display:grid;grid-template-columns:34% 66%;border-top:1px solid var(--line);background:#050708}
+figure{margin:0;display:flex;flex-direction:column;justify-content:center;position:relative}
+figure+figure{border-left:1px solid var(--line)}
+canvas{display:block;width:100%;height:auto;cursor:crosshair}
+figcaption{position:absolute;top:6px;left:6px;background:#0b1014c9;font:11px monospace;letter-spacing:.5px;padding:4px 6px;border-radius:3px;pointer-events:none}
+.stat{border-top:1px solid var(--line);padding:9px 14px;min-height:39px}
+#msg{font-size:14px;min-height:21px;color:var(--gold)}
+#legend{margin:10px 0;color:var(--sub);font-size:13px}
+summary{cursor:pointer;color:var(--mint);padding:8px 0}
+.edit{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+details{max-width:1000px} a{color:var(--mint)}
+footer{padding:18px 0}
+@media(max-width:1100px){#pair{grid-template-columns:100%}main{padding:14px}.plot{grid-template-columns:34% 66%}}
+@media(max-width:580px){main{padding:10px}.bar{gap:4px}.stat{font-size:12px}#pick{min-width:0;flex:1}.plot{grid-template-columns:36% 64%}.colhead{padding:8px}.colhead .spacer{display:none}button{padding:6px 9px}#z{min-width:120px}#pair{gap:8px}#badge{display:none}}
+</style>
+<main>
+<header><h1>PlyStitch</h1><span id="badge">CT review</span><div class="spacer"></div>
+<button id="prev" aria-label="Previous case">←</button><select id="pick" aria-label="Select a case"></select><button id="next" aria-label="Next case">→</button>
+</header>
+<div class="row"><span class="tag" id="tag"></span><b id="info"></b></div>
+<p id="note">Loading the local CT volume…</p>
+<div class="bar"><b id="depth"></b><button id="back">−</button><input id="z" type="range" aria-label="XY section Z"><button id="fwd">+</button>
+<label>Zoom <select id="zoom"><option value="1">1×</option><option value="1.6">1.6×</option><option value="2.6">2.6×</option></select></label>
+<label><input type="checkbox" id="lines" checked> Traces</label>
+<label id="refbox"><input type="checkbox" id="truth"> Reference</label>
+<button id="home">Center</button><button id="diff">Largest difference</button>
+<label id="nativebox"><input type="checkbox" id="native"> Preview native merge</label></div>
+<div id="pair">
+<div id="left" class="column">
+<div class="colhead"><span></span><select id="method" aria-label="Comparison surface"></select><div class="spacer"></div><button id="before">Show input</button></div>
+<div class="plot"><figure><canvas width="360" height="420" id="ua"></canvas><figcaption>ON SURFACE</figcaption></figure><figure><canvas width="720" height="560" id="xa"></canvas><figcaption>XY · CT</figcaption></figure></div>
+<div class="stat" id="sa"></div></div>
+<div id="right" class="column">
+<div class="colhead"><span></span><b id="title">PlyStitch</b><div class="spacer"></div><button id="nudge">Place correction</button><button id="undo">Undo</button></div>
+<div class="plot"><figure><canvas width="360" height="420" id="ub"></canvas><figcaption>ON SURFACE</figcaption></figure><figure><canvas width="720" height="560" id="xb"></canvas><figcaption>XY · CT</figcaption></figure></div>
+<div class="stat" id="sb"></div></div>
+</div>
+<div id="legend">Click a surface to follow that grid point on the right proposal. The white line marks the slice. Dotted edges delimit the gap. Use ← → for depth. Hold Space to see raw CT.</div>
+<div class="edit"><div class="row"><label>Geometry <input id="mix" aria-label="CT refinement percent" min="0" max="100" value="100" type="range"> CT <span id="percent">100%</span></label><button id="reset">Reset repair</button>
+<div class="spacer"></div><button id="recipe">Save merge file</button><button id="download" class="primary">Download patch.tifxyz ↓</button></div>
+<div id="msg" role="status"></div></div>
+<details><summary>How to inspect, correct and export</summary>
+<p>Start with Input. Look for a sheet that continues across the missing outline. Compare the two orange and green traces at several depths, then hide them to check the unmarked CT. A bright ridge by itself cannot identify a wrap. Magenta dashes show the withheld reference when one exists.</p>
+<p>Move the slider to compare the geometric seed and its CT refinement. Choose Place correction and click the desired sheet close to the green line in the right XY view. This moves a small neighborhood in XY at fixed Z, tapering at the observed rim. Inspect adjacent depths again. Undo reverses the last edit. Changing cases discards unsaved edits. All reported scores describe the untouched proposals.</p>
+<p>Largest difference jumps to the most displaced proposed node relative to the selected method. A large difference marks a place to check. It does not measure accuracy. Preview native merge shows the bilinear surface through the knots that would be written back to a coarse grid. Turn the preview off to edit or download the dense patch.</p>
+<p>Download patch saves the current dense local grid in a ZIP. Unpack it before loading. For an existing gap, Save merge file records the proposal for the original grid. Use <code>python ply.py merge source.tifxyz new.tifxyz file.json</code> with the matching source. You can pass several files from one source. Only missing native knots are replaced, so the coarse result can differ between knots. Review both. Ignore a case to leave it unfilled.</p>
+</details>
+<footer>Level-0 CT and segments from <a href="https://scrollprize.org/data">Vesuvius Challenge open data</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · ATLAS-15k geometry by Samir Lerognon · Interpolated views and proposed surfaces. No transcription.</footer>
+</main>
+<script>
+const records=/*DATA*/;
+/*VIEWER*/
+</script>
+</html>

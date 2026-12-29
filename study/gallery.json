@@ -1,0 +1,23 @@
+[
+["20250919125302",2,"Koiter",2546,"PHerc0009B. Scrub through the dark notch. Compare the surface strip and the interface above the air pocket. Click the strip to follow a point into XY."],
+["20250925182632",12,"Koiter",null,"PHerc0814. The dark oval in Koiter gives way to parallel fibers. RimFit has stronger m7 agreement here. Inspect both before choosing a surface."],
+["20250925161630",20,"RimFit",null,"Failure · PHerc0814. The CT correction drifts into a dark band on a compressed grid. Geometry agrees better with m7. Leave this gap open unless you can verify the layer."],
+[10,11,"Koiter",6208,"A sharp bend in PHerc0814. Switch on Reference and step through the fold. The repair still misses 42 nodes by more than four voxels."],
+[13,31,"Koiter",null,"New scroll · PHerc1203. The same solver removes the large outliers in this withheld disk. The dashed reference was never supplied to the repair."],
+[13,23,"Koiter",null,"Failure · PHerc1203. Fourteen severe errors here versus zero for Koiter and RimFit. A smooth trace alone cannot establish which sheet is right."],
+[7,35,"RimFit",null,"Failure · PHerc0800. A localized kink is rounded away. RimFit leaves fewer severe errors. Compare the sharp turn in the hidden reference."],
+["20250919064353",10,"main",null,"PHerc0009B. Check the compacted layers near the ends of the repair. This opening was present in the source segment."],
+["20250919064353",14,"RimFit",null,"PHerc0009B. Move between slices to see how the texture changes. Compare the dark patches inside the dotted boundary."],
+["20250919125302",7,"RimFit",null,"PHerc0009B. Check whether the proposed bridge stays on the same band as its two ends. The neighboring sheet is close."],
+["20250919125302",15,"Geometry",null,"PHerc0009B. Geometry alone has fewer dark samples in this opening. Slide the correction back toward the seed to inspect the difference."],
+["20250925161630",2,"main",null,"PHerc0814. A crease passes through the gap. Follow the green trace into the compressed area before accepting any repair."],
+["20250925182632",9,"Koiter",null,"PHerc0814. Koiter has fewer dark samples here. Inspect local bends across multiple slices."],
+["20250925204843",19,"main",null,"PHerc0814. Watch the change in curvature. High m7 support does not establish continuity through a physical break."],
+["20250925204843",41,"RimFit",null,"PHerc0814. The methods disagree near a fold. Compare the geometry-only surface with its CT correction."],
+["20250925212701",2,"RimFit",null,"PHerc0814. Weak m7 support across the gap. A neighboring wrap can look just as convincing in one section."],
+[4,7,"main",null,"PHerc0175A. One severe outlier remains. Koiter plus RimFit does slightly better in this case."],
+[10,39,"main",null,"PHerc0826. Inspect the dropout on the main solver and compare the two CT-guided approaches."],
+[13,3,"RimFit",null,"New scroll · PHerc0846B. This small absolute improvement is easiest to see with the reference enabled."],
+[13,15,"Koiter",null,"New scroll · PHerc0846B. A circle with clear structure in the source CT. Compare the two ends as the sheet turns."],
+[13,39,"main",null,"New scroll · PHerc1203. The main solver has a large dropout. RimFit has the lowest RMSE on this crop."]
+]
